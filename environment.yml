@@ -1,0 +1,14 @@
+# records the conda environment
+name: HSI_Kaggle
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - numpy
+  - pandas
+  - matplotlib
+  - scikit-learn
+  - jupyterlab
+  - pip
+  - pytorch 
+  - kagglehub
