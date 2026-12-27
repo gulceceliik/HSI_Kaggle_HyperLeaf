@@ -1,31 +1,35 @@
 import numpy as np
 
-def background_masking(cube,  band_index, threshold=0.3):
+def background_masking(cube, threshold=0.3, min_fraction=0.5):
     """
-    Apply background masking to the spectral data.
+    Mask background pixels while preserving the cube's shape.
 
     Parameters
     ----------
     cube : np.ndarray
-        Spectral data. The last dimension represents wavelength bands.
+        Spectral data with shape (bands, height, width).
+    threshold : float
+        Pixels above this value are kept as foreground.
+    min_fraction : float
+        Minimum fraction of foreground pixels required.
 
     Returns
     -------
+    mask : np.ndarray
+        Boolean foreground mask with shape (height, width).
     masked_cube : np.ndarray
-        Spectral data after applying background masking.
+        Spectral data with background pixels set to zero, retaining the input shape.
     """
     
-    if not 0 <= band_index < cube.shape[0]:
-        raise ValueError("Invalid band_index.")
-    
-    selected_band = cube[band_index, ...]   
-    
-    mask = selected_band > threshold
+    # cube: (bands, height, width)
+    band_votes = cube > threshold
 
-    # mask.shape == (48, 352)
-    # masked_cube.shape == (204, number_of_foreground_pixels)
-    
-    # Extract spectra from all bands for fruit pixels
-    masked_cube = cube.reshape(cube.shape[0], -1)[:, mask.ravel()] # same as .flattten() but it avoids a copy
-    
+    # mask has shape (height, width)
+    mask = band_votes.mean(axis=0) >= min_fraction # averages across bands 
+    # each pixel gets a fraction: how many bands voted foreground 
+
+    # mask[None, ...] adds a leading size-1 axis, making it (1, H, W)
+    masked_cube = np.where(mask[None, ...], cube, 0)
+    # np.where(condition, value_if_true, value_if_false)
+
     return mask, masked_cube

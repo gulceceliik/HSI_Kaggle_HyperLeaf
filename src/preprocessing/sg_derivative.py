@@ -12,7 +12,7 @@ def sg_derivative(cube, wavelengths, window_length=11, polyorder=2, deriv=1):
     Parameters
     ----------
     cube : np.ndarray
-        Spectral data. The last dimension represents wavelength bands.
+        Spectral data with wavelength bands in the first dimension.
     wavelengths : np.ndarray
         Wavelength values.
     window_length : int
@@ -33,7 +33,7 @@ def sg_derivative(cube, wavelengths, window_length=11, polyorder=2, deriv=1):
     # org_shape = cube.shape
     # cube = cube.reshape(org_shape[0], -1)  # shape:  (204, 16896)
     
-    # Apply Savitzky-Golay filter to each spectrum
+    # Wavelength bands are the first dimension of the cube.
     derivative_cube = savgol_filter(
         cube, 
         window_length=window_length, 
