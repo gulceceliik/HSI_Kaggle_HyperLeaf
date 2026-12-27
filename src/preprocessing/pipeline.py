@@ -4,11 +4,11 @@ from .sg_derivative import sg_derivative
 from .background_masking import background_masking
 
 def pipeline_preprocess(cube, wavelengths, threshold):
-    _, cube = background_masking(cube, threshold=threshold)
+    mask, cube = background_masking(cube, threshold=threshold)
 
     cube, wavelengths = trim_wavelengths(cube, wavelengths)
 
     cube = apply_snv(cube)
     cube = sg_derivative(cube, wavelengths)
 
-    return cube, wavelengths
+    return cube, wavelengths, mask
