@@ -39,13 +39,22 @@ def train_model(
     checkpoint_path: str | Path = "best_model.pth",
     patience: int = 5,
     min_delta: float = 0.0,
+    *,
+    y_mean: float,
+    y_std: float,
 ) -> dict[str, list[float]]:
     if num_epochs < 1:
         raise ValueError("num_epochs must be at least 1")
     if len(train_loader) == 0 or len(val_loader) == 0:
         raise ValueError("Training and validation loaders must not be empty")
+    if not math.isfinite(y_mean):
+        raise ValueError("y_mean must be finite")
+    if not math.isfinite(y_std) or y_std <= 0:
+        raise ValueError("y_std must be finite and greater than zero")
 
     device = next(model.parameters()).device
+    y_mean_tensor = torch.tensor(y_mean, dtype=torch.float32, device=device)
+    y_std_tensor = torch.tensor(y_std, dtype=torch.float32, device=device)
 
     early_stopper = EarlyStopping(patience=patience, min_delta=min_delta)
     checkpoint_path = Path(checkpoint_path)
@@ -78,21 +87,23 @@ def train_model(
 
         for batch_index, (xb, yb) in enumerate(train_loader, start=1):
             xb, yb = _prepare_batch(xb, yb, device)
-            preds = model(xb)
-            if preds.shape != yb.shape:
+            scaled_yb = (yb - y_mean_tensor) / y_std_tensor
+            scaled_preds = model(xb)
+            if scaled_preds.shape != scaled_yb.shape:
                 raise ValueError(
-                    f"Model output shape {tuple(preds.shape)} does not match "
-                    f"target shape {tuple(yb.shape)}"
+                    f"Model output shape {tuple(scaled_preds.shape)} does not match "
+                    f"target shape {tuple(scaled_yb.shape)}"
                 )
 
-            loss = criterion(preds, yb)
+            loss = criterion(scaled_preds, scaled_yb)
             optimizer.zero_grad(set_to_none=True)
             loss.backward()
             optimizer.step()
 
             batch_size = yb.shape[0]
             train_loss_sum += loss.item() * batch_size
-            train_abs_error += torch.abs(preds.detach() - yb).sum().item()
+            preds = scaled_preds.detach() * y_std_tensor + y_mean_tensor
+            train_abs_error += torch.abs(preds - yb).sum().item()
             train_count += batch_size
 
             if batch_index % progress_interval == 0 or batch_index == len(train_loader):
@@ -114,14 +125,16 @@ def train_model(
         with torch.inference_mode():
             for xb, yb in val_loader:
                 xb, yb = _prepare_batch(xb, yb, device)
-                preds = model(xb)
-                if preds.shape != yb.shape:
+                scaled_yb = (yb - y_mean_tensor) / y_std_tensor
+                scaled_preds = model(xb)
+                if scaled_preds.shape != scaled_yb.shape:
                     raise ValueError(
-                        f"Model output shape {tuple(preds.shape)} does not match "
-                        f"target shape {tuple(yb.shape)}"
+                        f"Model output shape {tuple(scaled_preds.shape)} does not match "
+                        f"target shape {tuple(scaled_yb.shape)}"
                     )
 
-                loss = criterion(preds, yb)
+                loss = criterion(scaled_preds, scaled_yb)
+                preds = scaled_preds * y_std_tensor + y_mean_tensor
                 errors = preds - yb
                 batch_size = yb.shape[0]
                 val_loss_sum += loss.item() * batch_size
@@ -148,13 +161,21 @@ def train_model(
                 name: value.detach().cpu().clone()
                 for name, value in model.state_dict().items()
             }
-            torch.save(best_state, checkpoint_path)
+            torch.save(
+                {
+                    "model_state_dict": best_state,
+                    "y_mean": y_mean,
+                    "y_std": y_std,
+                },
+                checkpoint_path,
+            )
             print(f"Saved best checkpoint at epoch {epoch + 1}", flush=True)
 
         early_stopper(avg_val_loss)
         print(
             f"Epoch {epoch + 1}/{num_epochs} | "
-            f"Train MSE: {avg_train_loss:.4f} | Val MSE: {avg_val_loss:.4f} | "
+            f"Train scaled MSE: {avg_train_loss:.4f} | "
+            f"Val scaled MSE: {avg_val_loss:.4f} | "
             f"Train MAE: {train_mae:.4f} | Val MAE: {val_mae:.4f} | "
             f"Val RMSE: {val_rmse:.4f} | "
             f"Time: {(time.perf_counter() - start_time) / 60:.1f} min",
