@@ -1,44 +1,16 @@
 """Training helpers for the 1D spectral regression model."""
 
-# reshape
-# 1 means the second dimension has size 1.
-# -1 means “infer this size from the number of values.”
 import math
 import time
 from pathlib import Path
 
-import torch 
+import torch
 from torch import nn
 from torch.optim import Optimizer
 from torch.optim.lr_scheduler import ReduceLROnPlateau
-from early_stopping import EarlyStopping
 from torch.utils.data import DataLoader
 
-
-class EarlyStopping:
-    def __init__(self, patience: int = 5, min_delta: float = 0.0):
-        if patience < 1:
-            raise ValueError("patience must be at least 1")
-        if min_delta < 0:
-            raise ValueError("min_delta cannot be negative")
-
-        self.patience = patience
-        self.min_delta = min_delta
-        self.best_loss = float("inf")
-        self.counter = 0
-        self.early_stop = False
-
-    def __call__(self, val_loss: float) -> None:
-        if not math.isfinite(val_loss):
-            raise ValueError(f"Validation loss must be finite, got {val_loss}")
-
-        if val_loss < self.best_loss - self.min_delta:
-            self.best_loss = val_loss
-            self.counter = 0
-            self.early_stop = False
-        else:
-            self.counter += 1
-            self.early_stop = self.counter >= self.patience
+from .early_stopping import EarlyStopping
 
 
 def _prepare_batch(xb: torch.Tensor, yb: torch.Tensor, device: torch.device):
@@ -63,7 +35,7 @@ def train_model(
     criterion: nn.Module,
     optimizer: Optimizer,
     scheduler: ReduceLROnPlateau | None = None,
-    num_epochs: int = 100,
+    num_epochs: int = 50,
     checkpoint_path: str | Path = "best_model.pth",
     patience: int = 5,
     min_delta: float = 0.0,
@@ -88,14 +60,23 @@ def train_model(
         "val_rmse": [],
     }
 
+    print(
+        f"Starting training on {device} | epochs: {num_epochs} | "
+        f"train batches: {len(train_loader)} | validation batches: {len(val_loader)}",
+        flush=True,
+    )
+
     for epoch in range(num_epochs):
         start_time = time.perf_counter()
         model.train()
         train_loss_sum = 0.0
         train_abs_error = 0.0
         train_count = 0
+        progress_interval = max(1, len(train_loader) // 5)
 
-        for xb, yb in train_loader:
+        print(f"Epoch {epoch + 1}/{num_epochs}: training", flush=True)
+
+        for batch_index, (xb, yb) in enumerate(train_loader, start=1):
             xb, yb = _prepare_batch(xb, yb, device)
             preds = model(xb)
             if preds.shape != yb.shape:
@@ -113,6 +94,13 @@ def train_model(
             train_loss_sum += loss.item() * batch_size
             train_abs_error += torch.abs(preds.detach() - yb).sum().item()
             train_count += batch_size
+
+            if batch_index % progress_interval == 0 or batch_index == len(train_loader):
+                print(
+                    f"  Training batch {batch_index}/{len(train_loader)} "
+                    f"| loss: {loss.item():.4f}",
+                    flush=True,
+                )
 
         avg_train_loss = train_loss_sum / train_count
         train_mae = train_abs_error / train_count
@@ -161,7 +149,7 @@ def train_model(
                 for name, value in model.state_dict().items()
             }
             torch.save(best_state, checkpoint_path)
-            print(f"Saved best checkpoint at epoch {epoch + 1}")
+            print(f"Saved best checkpoint at epoch {epoch + 1}", flush=True)
 
         early_stopper(avg_val_loss)
         print(
@@ -169,11 +157,12 @@ def train_model(
             f"Train MSE: {avg_train_loss:.4f} | Val MSE: {avg_val_loss:.4f} | "
             f"Train MAE: {train_mae:.4f} | Val MAE: {val_mae:.4f} | "
             f"Val RMSE: {val_rmse:.4f} | "
-            f"Time: {(time.perf_counter() - start_time) / 60:.1f} min"
+            f"Time: {(time.perf_counter() - start_time) / 60:.1f} min",
+            flush=True,
         )
 
         if early_stopper.early_stop:
-            print("Early stopping triggered.")
+            print("Early stopping triggered.", flush=True)
             break
 
     if best_state is not None:
