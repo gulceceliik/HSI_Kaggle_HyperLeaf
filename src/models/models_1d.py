@@ -1,20 +1,20 @@
 import torch
 from torch import nn
 
-# (204,H,W) --> (204)
+# (121,H,W) --> (121)
 # average the pixel values across the spatial dimensions 
 # the resulting input is one average spectrum representing the entire leaf.
 
 def prepare_1d_input(cube):
     # cube: (bands, height, width)
     oned_spectrum = cube.mean(axis=(1, 2))
-    return oned_spectrum # a 204-value spectrum.
+    return oned_spectrum # a 121-value spectrum.
 
 
 class SpectralCNN1D(nn.Module):
     """1D CNN regressor for input shaped (N, 1, num_bands)."""
 
-    def __init__(self, num_bands=204):
+    def __init__(self, num_bands=121):
         super().__init__()
         self.num_bands = num_bands
 
