@@ -1,0 +1,8 @@
+{
+  "name": "PLS Regression",
+  "model_type": "classical_pls",
+  "hparams": {
+    "n_components": 2
+  },
+  "created": "2026-12-28T17:50:27"
+}
