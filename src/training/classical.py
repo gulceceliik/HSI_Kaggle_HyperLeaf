@@ -6,6 +6,7 @@ import numpy as np
 from sklearn.metrics import mean_absolute_error, mean_squared_error
 from sklearn.model_selection import GridSearchCV, GroupKFold, KFold
 from sklearn.pipeline import Pipeline
+import torch
 
 from ..models.classical import (
     make_pca_svr,
@@ -127,6 +128,8 @@ def _search_and_evaluate(
     search.fit(X_train, y_train)
 
     predictions = np.asarray(search.best_estimator_.predict(X_valid)).reshape(-1)
+    pred_train = np.asarray(search.best_estimator_.predict(X_train)).reshape(-1)
+
     metrics = {
         "cv_rmse": float(-search.best_score_),
         "validation_rmse": float(np.sqrt(mean_squared_error(y_valid, predictions))),
@@ -138,7 +141,7 @@ def _search_and_evaluate(
         f"Validation RMSE: {metrics['validation_rmse']:.4f} | "
         f"Validation MAE: {metrics['validation_mae']:.4f}"
     )
-    return search, metrics
+    return search, metrics, {"train": pred_train, "val": predictions}
 
 
 def train_pls_regression(

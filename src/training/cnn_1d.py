@@ -12,6 +12,10 @@ from torch.utils.data import DataLoader
 
 from .early_stopping import EarlyStopping
 
+# for a CNN, the input shape is (N, 1, num_bands): adding a channel dimension.
+# where N is the batch size and 
+# num_bands is the number of spectral bands.
+
 
 def _prepare_batch(xb: torch.Tensor, yb: torch.Tensor, device: torch.device):
     if xb.ndim == 2: # input (N, 204)
