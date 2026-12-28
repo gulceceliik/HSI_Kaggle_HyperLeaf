@@ -14,7 +14,7 @@ def prepare_1d_input(cube, mask):
 class SpectralCNN1D(nn.Module):
     """1D CNN regressor for input shaped (N, 1, num_bands)."""
 
-    def __init__(self, num_bands=):
+    def __init__(self, num_bands=121):
         super().__init__()
         self.num_bands = num_bands
 
