@@ -1,0 +1,10 @@
+{
+  "name": "cnn1d_snv_sg",
+  "model_type": "1D CNN",
+  "hparams": {
+    "bands": 121,
+    "y_mean": 6369.423742138365,
+    "y_std": 2124.5351882266764
+  },
+  "created": "2026-12-28T14:17:19"
+}
