@@ -6,9 +6,15 @@ from torch import nn
 # the resulting input is one average spectrum representing the entire leaf.
 
 def prepare_1d_input(cube, mask):
-    # cube: (bands, height, width)
+    if cube.ndim != 3:
+        raise ValueError("cube must have shape (bands, height, width)")
+    if mask.shape != cube.shape[1:]:
+        raise ValueError("mask shape must match the cube's spatial dimensions")
+    if not mask.any():
+        raise ValueError("mask contains no foreground pixels")
+
     oned_spectrum = cube[:, mask].mean(axis=1)
-    return oned_spectrum # a 121-value spectrum.
+    return oned_spectrum
 
 
 class SpectralCNN1D(nn.Module):
